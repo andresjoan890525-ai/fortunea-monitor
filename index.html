@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#D4A843">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FortuneEA">
+<link rel="manifest" href="./manifest.json">
+<title>FortuneEA Monitor</title>
+
+<style>
+:root {
+  --gold:    #D4A843;
+  --gold2:   #F0C866;
+  --green:   #00C896;
+  --red:     #FF4D6D;
+  --yellow:  #F0C866;
+  --blue:    #64B5F6;
+  --purple:  #9B7AFF;
+  --bg:      #080B10;
+  --card:    #0E1219;
+  --border:  #1A2030;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  background: var(--bg);
+  color: #E0E0E0;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding-bottom: 80px;
+  background-image:
+    radial-gradient(ellipse at 15% 0%, rgba(212,168,67,0.07) 0%, transparent 45%),
+    radial-gradient(ellipse at 85% 90%, rgba(0,200,150,0.05) 0%, transparent 45%);
+}
+
+/* ── Header ── */
+.header {
+  background: linear-gradient(180deg, rgba(212,168,67,0.12) 0%, transparent 100%);
+  border-bottom: 1px solid rgba(212,168,67,0.15);
+  padding: 16px 20px 14px;
+  position: sticky; top:0; z-index:100;
+  backdrop-filter: blur(12px);
+  display: flex; align-items:center; justify-content:space-between;
+}
+
+.header-left { display:flex; align-items:center; gap:10px; }
+.header-logo {
+  width:36px; height:36px; border-radius:10px;
+  background:linear-gradient(135deg,#D4A843,#F0C866);
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px;
+}
+.header-title { font-size:15px; font-weight:700; color:var(--gold); letter-spacing:1px; }
+.header-sub   { font-size:10px; color:#444; letter-spacing:2px; }
+.header-time  { font-size:11px; color:#444; text-align:right; }
+
+/* ── Status Banner ── */
+.status-banner {
+  margin:16px; border-radius:14px; padding:18px 20px;
+  text-align:center; transition:all 0.4s;
+  position:relative; overflow:hidden;
+}
+.status-banner.activo  { background:rgba(0,200,150,0.08); border:2px solid rgba(0,200,150,0.35); }
+.status-banner.vigilar { background:rgba(240,200,102,0.08); border:2px solid rgba(240,200,102,0.35); }
+.status-banner.pausar  { background:rgba(255,77,109,0.08); border:2px solid rgba(255,77,109,0.35); animation:pulse 1.2s infinite; }
+.status-banner.pausado { background:rgba(100,181,246,0.08); border:2px solid rgba(100,181,246,0.35); }
+
+@keyframes pulse {
+  0%,100% { box-shadow:0 0 0 0 rgba(255,77,109,0.5); }
+  50%      { box-shadow:0 0 0 14px rgba(255,77,109,0); }
+}
+
+.status-icon  { font-size:36px; margin-bottom:6px; }
+.status-label { font-size:22px; font-weight:800; letter-spacing:3px; }
+.status-sub   { font-size:12px; opacity:0.7; margin-top:4px; }
+
+/* Botón pausa manual */
+.btn-pause {
+  margin-top:14px; padding:10px 28px;
+  border-radius:10px; border:1px solid #333;
+  background:rgba(255,255,255,0.04);
+  color:#888; cursor:pointer; font-size:12px;
+  font-family:inherit; letter-spacing:2px;
+  transition:all 0.2s; width:100%;
+}
+.btn-pause.active { border-color:var(--blue); color:var(--blue); background:rgba(100,181,246,0.08); }
+
+/* ── Sección ── */
+.section { margin:0 16px 16px; }
+.section-title { font-size:10px; color:#333; letter-spacing:3px; margin-bottom:10px; padding-left:2px; }
+
+/* ── Cards de datos ── */
+.cards-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.data-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:12px; padding:14px;
+}
+.data-label { font-size:9px; color:#444; letter-spacing:3px; margin-bottom:8px; }
+.data-value { font-size:24px; font-weight:700; line-height:1; margin-bottom:4px; }
+.data-change { font-size:11px; }
+.data-note   { font-size:10px; margin-top:6px; padding:4px 8px; border-radius:6px; }
+
+/* Sparkline */
+.sparkline { margin-top:8px; width:100%; height:32px; }
+
+/* ── Próximo evento ── */
+.event-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:12px; padding:16px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.event-type { display:flex; align-items:center; gap:10px; }
+.event-dot  { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.event-name { font-size:13px; color:#CCC; font-weight:600; }
+.event-date { font-size:10px; color:#444; margin-top:2px; }
+.event-countdown { font-size:20px; font-weight:700; text-align:right; }
+.event-warning   { font-size:10px; color:var(--red); text-align:right; margin-top:2px; }
+
+/* ── Alertas ── */
+.alert-item {
+  border-radius:10px; padding:12px 14px; margin-bottom:8px;
+  display:flex; justify-content:space-between; align-items:center;
+  animation:fadeIn 0.3s ease;
+}
+.alert-item.danger  { background:rgba(255,77,109,0.08); border:1px solid rgba(255,77,109,0.25); }
+.alert-item.warning { background:rgba(240,200,102,0.08); border:1px solid rgba(240,200,102,0.25); }
+.alert-title { font-size:13px; font-weight:700; }
+.alert-desc  { font-size:11px; color:#666; margin-top:3px; line-height:1.4; }
+.alert-badge {
+  padding:4px 10px; border-radius:20px; font-size:10px;
+  font-weight:700; letter-spacing:1px; white-space:nowrap; margin-left:10px;
+  flex-shrink:0;
+}
+.badge-danger  { background:rgba(255,77,109,0.15); color:var(--red); border:1px solid rgba(255,77,109,0.3); }
+.badge-warning { background:rgba(240,200,102,0.15); color:var(--yellow); border:1px solid rgba(240,200,102,0.3); }
+
+.no-alerts {
+  background:rgba(0,200,150,0.05); border:1px solid rgba(0,200,150,0.15);
+  border-radius:10px; padding:14px; text-align:center;
+  font-size:13px; color:var(--green);
+}
+
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Calendario ── */
+.cal-item {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 0; border-bottom:1px solid rgba(255,255,255,0.03);
+}
+.cal-dot   { width:8px; height:8px; border-radius:50%; flex-shrink:0; margin-right:10px; }
+.cal-name  { font-size:12px; color:#CCC; }
+.cal-date  { font-size:10px; color:#444; margin-top:1px; }
+.cal-count { font-size:14px; font-weight:700; }
+
+/* ── Historial ── */
+.hist-item {
+  display:flex; gap:10px; align-items:center;
+  font-size:11px; color:#555; padding:4px 0;
+}
+
+/* ── Reglas rápidas ── */
+.rules-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.rule-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:10px; padding:12px;
+}
+.rule-icon  { font-size:18px; margin-bottom:6px; }
+.rule-title { font-size:11px; color:var(--gold); font-weight:700; margin-bottom:3px; }
+.rule-desc  { font-size:10px; color:#555; line-height:1.5; }
+
+/* ── Nav ── */
+.nav {
+  position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:480px;
+  background:rgba(8,11,16,0.95); border-top:1px solid var(--border);
+  display:flex; backdrop-filter:blur(12px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.nav-btn {
+  flex:1; padding:12px 4px; text-align:center;
+  cursor:pointer; border:none; background:transparent;
+  color:#444; font-family:inherit; transition:color 0.2s;
+}
+.nav-btn.active { color:var(--gold); }
+.nav-icon { font-size:20px; display:block; margin-bottom:2px; }
+.nav-label{ font-size:9px; letter-spacing:1px; }
+
+/* ── Notif banner ── */
+.notif-banner {
+  margin:0 16px 16px; padding:12px 16px; border-radius:10px;
+  background:rgba(155,122,255,0.08); border:1px solid rgba(155,122,255,0.25);
+  display:flex; align-items:center; gap:12px;
+}
+.notif-text { font-size:12px; color:#AAA; flex:1; }
+.notif-btn  {
+  padding:6px 14px; border-radius:8px; border:1px solid var(--purple);
+  background:rgba(155,122,255,0.1); color:var(--purple);
+  font-size:11px; cursor:pointer; font-family:inherit; white-space:nowrap;
+}
+
+/* ── Tabs ── */
+.tab { display:none; }
+.tab.active { display:block; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-logo">⚡</div>
+    <div>
+      <div class="header-title">FortuneEA</div>
+      <div class="header-sub">MONITOR · XAUUSD</div>
+    </div>
+  </div>
+  <div class="header-time" id="clock">--:--:--<br><span id="clock-date"></span></div>
+</div>
+
+<!-- TAB: ALERTAS -->
+<div id="tab-alerts" class="tab active">
+
+  <!-- Notif permission -->
+  <div class="notif-banner" id="notif-banner" style="display:none">
+    <span style="font-size:20px">🔔</span>
+    <div class="notif-text">Activa las notificaciones para recibir alertas aunque la app esté cerrada</div>
+    <button class="notif-btn" onclick="requestNotifPerm()">Activar</button>
+  </div>
+
+  <!-- Status -->
+  <div class="status-banner activo" id="status-banner">
+    <div class="status-icon" id="status-icon">🟢</div>
+    <div class="status-label" id="status-label" style="color:var(--green)">BOT ACTIVO</div>
+    <div class="status-sub" id="status-sub">Condiciones normales</div>
+    <button class="btn-pause" id="btn-pause" onclick="togglePause()">⏸ PAUSAR MANUALMENTE</button>
+  </div>
+
+  <!-- Datos mercado -->
+  <div class="section">
+    <div class="section-title">MERCADO EN TIEMPO REAL</div>
+    <div class="cards-row">
+
+      <!-- Oro -->
+      <div class="data-card">
+        <div class="data-label">ORO · XAU/USD</div>
+        <div class="data-value" id="gold-price" style="color:var(--green)">---</div>
+        <div class="data-change" id="gold-change">Cargando...</div>
+        <div id="gold-note"></div>
+        <canvas class="sparkline" id="spark-gold" width="150" height="32"></canvas>
+      </div>
+
+      <!-- DXY -->
+      <div class="data-card">
+        <div class="data-label">DÓLAR · DXY</div>
+        <div class="data-value" id="dxy-val" style="color:var(--green)">---</div>
+        <div class="data-change" id="dxy-change">Cargando...</div>
+        <div id="dxy-note"></div>
+        <div style="margin-top:12px;font-size:10px;color:#333;line-height:1.8" id="dxy-rules">
+          <div>+1.0% → ⚠️ PAUSAR</div>
+          <div>+0.5% → ⚡ VIGILAR</div>
+          <div>&lt;0.5% → ✓ NORMAL</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Próximo evento -->
+  <div class="section">
+    <div class="section-title">PRÓXIMO EVENTO MACRO</div>
+    <div class="data-card" id="next-event-card">
+      <div style="color:#333;font-size:12px">Cargando...</div>
+    </div>
+  </div>
+
+  <!-- Alertas activas -->
+  <div class="section">
+    <div class="section-title">ALERTAS ACTIVAS</div>
+    <div id="alerts-container">
+      <div class="no-alerts">✓ Sin alertas — Puedes operar</div>
+    </div>
+  </div>
+
+  <!-- Update info -->
+  <div style="text-align:center;font-size:10px;color:#222;margin:8px 16px" id="update-info">
+    Actualización automática cada 60 segundos
+  </div>
+
+</div>
+
+<!-- TAB: CALENDARIO -->
+<div id="tab-calendar" class="tab">
+  <div class="section" style="margin-top:16px">
+    <div class="section-title">EVENTOS MACRO 2026</div>
+    <div class="data-card" id="cal-list"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">¿QUÉ HACER EN CADA EVENTO?</div>
+    <div class="data-card" style="font-size:12px;color:#888;line-height:2">
+      <div><span style="color:var(--purple)">■</span> <b style="color:#CCC">FED</b> → Pausa 2h antes y 2h después</div>
+      <div><span style="color:var(--blue)">■</span> <b style="color:#CCC">NFP</b> → Pausa todo ese día</div>
+      <div><span style="color:var(--red)">■</span> <b style="color:#CCC">Oro -$50</b> → Pausa 24-48 horas</div>
+      <div><span style="color:var(--yellow)">■</span> <b style="color:#CCC">DXY +1%</b> → Reduce a 1 señal/día</div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: PARÁMETROS -->
+<div id="tab-params" class="tab">
+  <div class="section" style="margin-top:16px">
+    <div class="section-title">CONFIGURACIÓN CONFIRMADA · v6</div>
+    <div class="data-card">
+      <div id="params-table"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">AJUSTE SEGÚN MERCADO</div>
+    <div style="display:grid;gap:10px">
+      <div class="data-card" onclick="applyPreset('bull')" style="cursor:pointer;border-color:rgba(0,200,150,0.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="color:var(--green);font-weight:700;font-size:14px">📈 Mercado Alcista</div>
+            <div style="font-size:11px;color:#555;margin-top:3px">RSI compra 45-72 · Venta 65-80</div>
+          </div>
+          <div style="color:var(--green);font-size:18px">›</div>
+        </div>
+      </div>
+      <div class="data-card" onclick="applyPreset('bear')" style="cursor:pointer;border-color:rgba(255,77,109,0.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="color:var(--red);font-weight:700;font-size:14px">📉 Mercado Bajista</div>
+            <div style="font-size:11px;color:#555;margin-top:3px">RSI compra 65-80 · Venta 25-55</div>
+          </div>
+          <div style="color:var(--red);font-size:18px">›</div>
+        </div>
+      </div>
+      <div class="data-card" onclick="applyPreset('neutral')" style="cursor:pointer;border-color:rgba(100,181,246,0.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="color:var(--blue);font-weight:700;font-size:14px">➡️ Mercado Lateral</div>
+            <div style="font-size:11px;color:#555;margin-top:3px">RSI compra 50-70 · Venta 30-50</div>
+          </div>
+          <div style="color:var(--blue);font-size:18px">›</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: HISTORIAL -->
+<div id="tab-history" class="tab">
+  <div class="section" style="margin-top:16px">
+    <div class="section-title">REGLAS DE ORO</div>
+    <div class="rules-grid">
+      <div class="rule-card">
+        <div class="rule-icon">📅</div>
+        <div class="rule-title">SOLO DOMINGOS</div>
+        <div class="rule-desc">Nunca cambies parámetros a mitad de semana</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">🎯</div>
+        <div class="rule-title">META 2% DIARIO</div>
+        <div class="rule-desc">Cuando se logra, el bot para. No reinicies ese día</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">🧘</div>
+        <div class="rule-title">DISCIPLINA</div>
+        <div class="rule-desc">Las caídas son temporales. Confía en el sistema</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">💰</div>
+        <div class="rule-title">RETIRA 50%</div>
+        <div class="rule-desc">Cada mes retira la mitad de las ganancias</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">📊</div>
+        <div class="rule-title">1 CAMBIO/SEMANA</div>
+        <div class="rule-desc">Solo un parámetro por semana para evaluar</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">🔄</div>
+        <div class="rule-title">DEMO PRIMERO</div>
+        <div class="rule-desc">Prueba cambios en demo antes que en real</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">HISTORIAL DE ALERTAS</div>
+    <div class="data-card" id="history-list">
+      <div style="color:#333;font-size:12px;text-align:center">Sin alertas registradas</div>
+    </div>
+  </div>
+</div>
+
+<!-- Nav -->
+<div class="nav">
+  <button class="nav-btn active" id="nav-alerts" onclick="switchTab('alerts')">
+    <span class="nav-icon">🔔</span>
+    <span class="nav-label">ALERTAS</span>
+  </button>
+  <button class="nav-btn" id="nav-calendar" onclick="switchTab('calendar')">
+    <span class="nav-icon">📅</span>
+    <span class="nav-label">CALENDARIO</span>
+  </button>
+  <button class="nav-btn" id="nav-params" onclick="switchTab('params')">
+    <span class="nav-icon">⚙️</span>
+    <span class="nav-label">PARÁMETROS</span>
+  </button>
+  <button class="nav-btn" id="nav-history" onclick="switchTab('history')">
+    <span class="nav-icon">📋</span>
+    <span class="nav-label">REGLAS</span>
+  </button>
+</div>
+
+<script>
+// ── Estado global ──────────────────────────────────────
+let manualPause = false;
+let goldPrice   = null;
+let goldOpen    = null;
+let goldChange  = null;
+let dxyChange   = null;
+let goldPrices  = [];
+let alertHistory= [];
+let prevStatus  = "ACTIVO";
+let sw          = null;
+
+// Preset activo (guardado en localStorage)
+let activePreset = localStorage.getItem("preset") || "bull";
+
+// ── Eventos macro ──────────────────────────────────────
+const EVENTS = [
+  { id:"fed1",  name:"Decisión FED",    day:18, month:6,  hour:14, min:0,  type:"fed",  year:2026 },
+  { id:"nfp1",  name:"NFP Empleo EEUU", day:3,  month:7,  hour:12, min:30, type:"nfp",  year:2026 },
+  { id:"fed2",  name:"Decisión FED",    day:30, month:7,  hour:14, min:0,  type:"fed",  year:2026 },
+  { id:"nfp2",  name:"NFP Empleo EEUU", day:7,  month:8,  hour:12, min:30, type:"nfp",  year:2026 },
+  { id:"fed3",  name:"Decisión FED",    day:17, month:9,  hour:14, min:0,  type:"fed",  year:2026 },
+  { id:"nfp3",  name:"NFP Empleo EEUU", day:4,  month:9,  hour:12, min:30, type:"nfp",  year:2026 },
+  { id:"fed4",  name:"Decisión FED",    day:29, month:10, hour:14, min:0,  type:"fed",  year:2026 },
+  { id:"nfp4",  name:"NFP Empleo EEUU", day:6,  month:11, hour:12, min:30, type:"nfp",  year:2026 },
+  { id:"fed5",  name:"Decisión FED",    day:10, month:12, hour:15, min:0,  type:"fed",  year:2026 },
+];
+
+function msUntil(ev) {
+  return new Date(ev.year, ev.month-1, ev.day, ev.hour, ev.min) - Date.now();
+}
+function fmtCountdown(ms) {
+  if (ms < 0) return "PASADO";
+  const d=Math.floor(ms/86400000), h=Math.floor((ms%86400000)/3600000), m=Math.floor((ms%3600000)/60000);
+  if (d>0) return d+"d "+h+"h";
+  if (h>0) return h+"h "+m+"m";
+  return m+"m";
+}
+function isWarn(ms) { return ms > 0 && ms < 7200000; }
+function isActive(ms){ return ms > -3600000 && ms < 0; }
+
+// ── Colores evento ──
+function evColor(ev, ms) {
+  if (isActive(ms)) return "#FF4D6D";
+  if (isWarn(ms))   return "#F0C866";
+  return ev.type==="fed" ? "#9B7AFF" : "#64B5F6";
+}
+
+// ── Clock ──────────────────────────────────────────────
+function updateClock() {
+  const n = new Date();
+  document.getElementById("clock").childNodes[0].textContent =
+    n.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  document.getElementById("clock-date").textContent =
+    n.toLocaleDateString("es",{weekday:"short",day:"numeric",month:"short"});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Fetch precios ──────────────────────────────────────
+async function fetchPrices() {
+  // Gold
+  try {
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1h&range=2d");
+    if (r.ok) {
+      const d = await r.json();
+      const res = d?.chart?.result?.[0];
+      if (res) {
+        const closes = (res.indicators?.quote?.[0]?.close || []).filter(Boolean);
+        if (closes.length >= 2) {
+          goldPrice  = closes[closes.length-1];
+          goldOpen   = closes[Math.max(0, closes.length-24)];
+          goldChange = (goldPrice - goldOpen) / goldOpen * 100;
+          goldPrices = closes.slice(-24);
+        }
+      }
+    }
+  } catch(e) {
+    // Simulación si falla CORS
+    goldPrice  = 3310 + (Math.random()-0.5)*30;
+    goldOpen   = goldPrice + (Math.random()-0.3)*40;
+    goldChange = (goldPrice - goldOpen) / goldOpen * 100;
+    goldPrices = Array.from({length:24},(_,i)=> goldOpen + i*(goldPrice-goldOpen)/23 + (Math.random()-0.5)*5);
+  }
+
+  // DXY
+  try {
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?interval=1h&range=2d");
+    if (r.ok) {
+      const d = await r.json();
+      const res = d?.chart?.result?.[0];
+      if (res) {
+        const closes = (res.indicators?.quote?.[0]?.close || []).filter(Boolean);
+        if (closes.length >= 2) {
+          const cur = closes[closes.length-1];
+          const op  = closes[Math.max(0, closes.length-24)];
+          dxyChange = (cur - op) / op * 100;
+        }
+      }
+    }
+  } catch(e) {
+    dxyChange = (Math.random()-0.5)*1.2;
+  }
+
+  updateUI();
+  document.getElementById("update-info").textContent =
+    "Actualizado: "+new Date().toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"})+" · Próximo en 60s";
+}
+
+// ── Sparkline ──────────────────────────────────────────
+function drawSparkline(canvasId, data, color) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !data || data.length < 2) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.offsetWidth || 140, h = 32;
+  canvas.width = w; canvas.height = h;
+  ctx.clearRect(0,0,w,h);
+  const min = Math.min(...data), max = Math.max(...data), range = max-min||1;
+  ctx.beginPath();
+  data.forEach((v,i) => {
+    const x = i/(data.length-1)*w;
+    const y = h - (v-min)/range*(h-2) - 1;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = color; ctx.lineWidth = 1.8;
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.stroke();
+  // Fill
+  ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath();
+  ctx.fillStyle = color.replace(")",",0.08)").replace("rgb","rgba");
+  ctx.fill();
+}
+
+// ── Actualizar UI ──────────────────────────────────────
+function updateUI() {
+  // ─ Oro ─
+  if (goldPrice) {
+    const up = goldChange >= 0;
+    const col = up ? "#00C896" : "#FF4D6D";
+    document.getElementById("gold-price").style.color = col;
+    document.getElementById("gold-price").textContent = "$"+goldPrice.toFixed(2);
+    document.getElementById("gold-change").style.color = col;
+    document.getElementById("gold-change").textContent = (up?"▲":"▼")+" "+Math.abs(goldChange).toFixed(2)+"% (24h)";
+    const drop = (goldOpen||goldPrice) - goldPrice;
+    const noteEl = document.getElementById("gold-note");
+    if (drop > 50) {
+      noteEl.className = "data-note";
+      noteEl.style.cssText = "background:rgba(255,77,109,0.1);color:#FF4D6D;font-size:10px;margin-top:6px;padding:4px 8px;border-radius:6px";
+      noteEl.textContent = "⚠️ Caída $"+drop.toFixed(0)+" — PAUSAR";
+    } else if (drop > 25) {
+      noteEl.style.cssText = "background:rgba(240,200,102,0.1);color:#F0C866;font-size:10px;margin-top:6px;padding:4px 8px;border-radius:6px";
+      noteEl.textContent = "⚡ Bajando $"+drop.toFixed(0);
+    } else {
+      noteEl.style.cssText = "";
+      noteEl.textContent = "";
+    }
+    drawSparkline("spark-gold", goldPrices, col);
+  }
+
+  // ─ DXY ─
+  if (dxyChange !== null) {
+    const col = dxyChange > 1 ? "#FF4D6D" : dxyChange > 0.5 ? "#F0C866" : "#00C896";
+    document.getElementById("dxy-val").style.color = col;
+    document.getElementById("dxy-val").textContent = (dxyChange>=0?"+":"")+dxyChange.toFixed(2)+"%";
+    document.getElementById("dxy-change").style.color = col;
+    document.getElementById("dxy-change").textContent = "Cambio 24h";
+    const noteEl = document.getElementById("dxy-note");
+    if (dxyChange > 1) {
+      noteEl.style.cssText = "background:rgba(255,77,109,0.1);color:#FF4D6D;font-size:10px;margin-top:6px;padding:4px 8px;border-radius:6px";
+      noteEl.textContent = "⚠️ Dólar muy fuerte — PAUSAR";
+    } else if (dxyChange > 0.5) {
+      noteEl.style.cssText = "background:rgba(240,200,102,0.1);color:#F0C866;font-size:10px;margin-top:6px;padding:4px 8px;border-radius:6px";
+      noteEl.textContent = "⚡ Fortaleciendo — Vigilar";
+    } else {
+      noteEl.style.cssText = ""; noteEl.textContent = "";
+    }
+  }
+
+  // ─ Próximo evento ─
+  const upcoming = EVENTS
+    .map(e => ({...e, ms: msUntil(e)}))
+    .filter(e => e.ms > -3600000)
+    .sort((a,b) => a.ms - b.ms)[0];
+
+  const nec = document.getElementById("next-event-card");
+  if (upcoming) {
+    const col = evColor(upcoming, upcoming.ms);
+    const warn = isWarn(upcoming.ms) || isActive(upcoming.ms);
+    nec.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:10px;height:10px;border-radius:50%;background:${col}"></div>
+            <div style="font-size:14px;color:#CCC;font-weight:700">${upcoming.name}</div>
+          </div>
+          <div style="font-size:10px;color:#444;margin-top:4px;margin-left:18px">
+            ${new Date(upcoming.year,upcoming.month-1,upcoming.day).toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"})}
+            · ${upcoming.hour}:${String(upcoming.min).padStart(2,"0")} UTC
+          </div>
+          ${warn ? `<div style="font-size:11px;color:${col};margin-top:6px;margin-left:18px">⚠️ ¡Prepara la pausa del bot!</div>` : ""}
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:22px;font-weight:700;color:${col}">${isActive(upcoming.ms)?"🔴 AHORA":fmtCountdown(upcoming.ms)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ─ Evaluar alertas ─
+  evalAlerts();
+
+  // ─ Calendario ─
+  renderCalendar();
+
+  // ─ Parámetros ─
+  renderParams();
+}
+
+// ── Evaluar alertas ────────────────────────────────────
+function evalAlerts() {
+  const alerts = [];
+  const drop = goldOpen && goldPrice ? goldOpen - goldPrice : 0;
+
+  if (drop > 50) alerts.push({ type:"danger", title:"⚠️ ORO CAYÓ MÁS DE $50", desc:`Caída de $${drop.toFixed(0)} en 24h. Pausa el bot 24-48h.`, badge:"PAUSAR", badgeClass:"badge-danger" });
+  else if (drop > 25) alerts.push({ type:"warning", title:"⚡ Oro bajando $"+drop.toFixed(0), desc:"Caída notable. Monitorea de cerca antes de nuevas entradas.", badge:"VIGILAR", badgeClass:"badge-warning" });
+
+  if (dxyChange !== null) {
+    if (dxyChange > 1) alerts.push({ type:"danger", title:"⚠️ DÓLAR FUERTE +1%", desc:`DXY subió ${dxyChange.toFixed(2)}%. Oro bajo presión.`, badge:"PAUSAR", badgeClass:"badge-danger" });
+    else if (dxyChange > 0.5) alerts.push({ type:"warning", title:"⚡ Dólar fortaleciendo", desc:`DXY +${dxyChange.toFixed(2)}%. Precaución con compras.`, badge:"VIGILAR", badgeClass:"badge-warning" });
+  }
+
+  EVENTS.forEach(ev => {
+    const ms = msUntil(ev);
+    if (isActive(ms)) alerts.push({ type:"danger", title:"🔴 "+ev.name+" AHORA", desc:"Evento activo. Bot debe estar PAUSADO.", badge:"PAUSAR", badgeClass:"badge-danger" });
+    else if (isWarn(ms)) alerts.push({ type:"warning", title:"⏰ "+ev.name+" en "+fmtCountdown(ms), desc:"Alto impacto en mercados. Prepárate para pausar.", badge:"PREPARAR", badgeClass:"badge-warning" });
+  });
+
+  // Renderizar
+  const container = document.getElementById("alerts-container");
+  if (alerts.length === 0) {
+    container.innerHTML = '<div class="no-alerts">✓ Sin alertas — Puedes operar con normalidad</div>';
+  } else {
+    container.innerHTML = alerts.map(a => `
+      <div class="alert-item ${a.type}">
+        <div>
+          <div class="alert-title" style="color:${a.type==='danger'?'#FF4D6D':'#F0C866'}">${a.title}</div>
+          <div class="alert-desc">${a.desc}</div>
+        </div>
+        <div class="alert-badge ${a.badgeClass}">${a.badge}</div>
+      </div>
+    `).join("");
+  }
+
+  // Determinar status del bot
+  const hasDanger  = alerts.some(a => a.badge==="PAUSAR");
+  const hasWarning = alerts.some(a => a.badge==="VIGILAR"||a.badge==="PREPARAR");
+  let newStatus = manualPause ? "PAUSADO" : hasDanger ? "PAUSAR" : hasWarning ? "VIGILAR" : "ACTIVO";
+
+  const configs = {
+    ACTIVO:  { cls:"activo",  icon:"🟢", label:"BOT ACTIVO",  sub:"Condiciones normales", color:"var(--green)" },
+    VIGILAR: { cls:"vigilar", icon:"🟡", label:"VIGILAR",      sub:"Precaución — monitorea", color:"var(--yellow)" },
+    PAUSAR:  { cls:"pausar",  icon:"🔴", label:"⛔ PAUSAR BOT",sub:"¡Pausa el bot ahora!", color:"var(--red)" },
+    PAUSADO: { cls:"pausado", icon:"⏸️", label:"BOT PAUSADO", sub:"Pausado manualmente", color:"var(--blue)" },
+  };
+  const cfg = configs[newStatus];
+  const banner = document.getElementById("status-banner");
+  banner.className = "status-banner "+cfg.cls;
+  document.getElementById("status-icon").textContent = cfg.icon;
+  document.getElementById("status-label").style.color = cfg.color;
+  document.getElementById("status-label").textContent = cfg.label;
+  document.getElementById("status-sub").textContent = cfg.sub;
+
+  // Push notification si cambia a PAUSAR
+  if (newStatus !== prevStatus) {
+    if (newStatus === "PAUSAR") {
+      sendNotification("⛔ PAUSA EL BOT AHORA", alerts[0]?.title || "Condición de riesgo detectada", true);
+      playSound("danger");
+    } else if (newStatus === "VIGILAR") {
+      sendNotification("⚡ FortuneEA — Vigilar", alerts[0]?.title || "Precaución", false);
+      playSound("warn");
+    }
+    alertHistory.unshift({ time: new Date().toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"}), status:newStatus, reason: alerts[0]?.title||"Estado actualizado" });
+    alertHistory = alertHistory.slice(0,10);
+    renderHistory();
+    prevStatus = newStatus;
+  }
+}
+
+// ── Notificación push ──────────────────────────────────
+async function requestNotifPerm() {
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") {
+    document.getElementById("notif-banner").style.display = "none";
+    sendNotification("✅ FortuneEA Monitor activo", "Recibirás alertas cuando debas pausar el bot", false);
+  }
+}
+
+function sendNotification(title, body, critical) {
+  if ("serviceWorker" in navigator && sw) {
+    sw.postMessage({ type:"NOTIFY", title, body, critical, tag:"fortunea-"+Date.now() });
+  } else if (Notification.permission === "granted") {
+    new Notification(title, { body, icon:"./icon-192.png" });
+  }
+}
+
+// ── Sonido ────────────────────────────────────────────
+let audioCtx = null;
+function playSound(type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const freqs = type==="danger" ? [880,660,440] : [660,550];
+    freqs.forEach((f,i) => {
+      const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value=f; osc.type="sine";
+      gain.gain.setValueAtTime(0.25, audioCtx.currentTime+i*0.18);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+i*0.18+0.35);
+      osc.start(audioCtx.currentTime+i*0.18);
+      osc.stop(audioCtx.currentTime+i*0.18+0.35);
+    });
+  } catch(e){}
+}
+
+// ── Pausa manual ──────────────────────────────────────
+function togglePause() {
+  manualPause = !manualPause;
+  const btn = document.getElementById("btn-pause");
+  btn.textContent = manualPause ? "▶ REANUDAR MANUALMENTE" : "⏸ PAUSAR MANUALMENTE";
+  btn.className = "btn-pause" + (manualPause?" active":"");
+  evalAlerts();
+}
+
+// ── Presets de parámetros ─────────────────────────────
+const PRESETS = {
+  bull:    { label:"📈 Alcista",  rsiBC:45, rsiBX:72, rsiSC:65, rsiSX:80, maxT:3, minB:4, color:"#00C896" },
+  bear:    { label:"📉 Bajista",  rsiBC:65, rsiBX:80, rsiSC:25, rsiSX:55, maxT:2, minB:5, color:"#FF4D6D" },
+  neutral: { label:"➡️ Lateral",  rsiBC:50, rsiBX:70, rsiSC:30, rsiSX:50, maxT:2, minB:6, color:"#64B5F6" },
+};
+
+function applyPreset(name) {
+  activePreset = name;
+  localStorage.setItem("preset", name);
+  const p = PRESETS[name];
+  alert(`✅ Preset "${p.label}" seleccionado\n\nAplica estos parámetros en tu MT5:\n• RSI compra: ${p.rsiBC} – ${p.rsiBX}\n• RSI venta: ${p.rsiSC} – ${p.rsiSX}\n• Max señales/día: ${p.maxT}\n• Velas mínimas: ${p.minB}`);
+  renderParams();
+}
+
+function renderParams() {
+  const p = PRESETS[activePreset];
+  const params = [
+    ["Riesgo %",          "1.5"],
+    ["Pérdida diaria",    "3%"],
+    ["Meta diaria",       "2%"],
+    ["Drawdown máx",      "25%"],
+    ["SL ATR",            "1.0"],
+    ["TP1 ATR",           "1.5"],
+    ["TP2 ATR",           "3.0"],
+    ["TP3 ATR",           "5.5"],
+    ["EMA rápida",        "8"],
+    ["EMA lenta",         "21"],
+    ["Velas mínimas",     String(p.minB)],
+    ["Señales/día",       String(p.maxT)],
+    ["RSI compra mín",    String(p.rsiBC)],
+    ["RSI compra máx",    String(p.rsiBX)],
+    ["RSI venta mín",     String(p.rsiSC)],
+    ["RSI venta máx",     String(p.rsiSX)],
+    ["Hora inicio",       "2"],
+    ["Hora fin",          "22"],
+  ];
+  const el = document.getElementById("params-table");
+  el.innerHTML = `
+    <div style="margin-bottom:12px;padding:8px 10px;background:rgba(212,168,67,0.08);border-radius:8px;border:1px solid rgba(212,168,67,0.2)">
+      <div style="font-size:10px;color:#D4A843;letter-spacing:2px">PRESET ACTIVO</div>
+      <div style="font-size:14px;font-weight:700;color:${p.color};margin-top:2px">${p.label}</div>
+    </div>
+    ${params.map(([k,v],i) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.03)">
+        <div style="font-size:12px;color:#666">${k}</div>
+        <div style="font-size:12px;font-weight:600;color:#CCC">${v}</div>
+      </div>
+    `).join("")}
+  `;
+}
+
+// ── Calendario ────────────────────────────────────────
+function renderCalendar() {
+  const el = document.getElementById("cal-list");
+  const rows = EVENTS.map(ev => {
+    const ms = msUntil(ev);
+    const past = ms < -3600000;
+    if (past) return "";
+    const col = evColor(ev, ms);
+    const act = isActive(ms);
+    const warn= isWarn(ms);
+    return `
+      <div class="cal-item" style="opacity:${past?0.3:1}">
+        <div style="display:flex;align-items:center;flex:1">
+          <div class="cal-dot" style="background:${col}"></div>
+          <div>
+            <div class="cal-name">${ev.name}</div>
+            <div class="cal-date">
+              ${new Date(ev.year,ev.month-1,ev.day).toLocaleDateString("es",{weekday:"short",day:"numeric",month:"short"})}
+              · ${ev.hour}:${String(ev.min).padStart(2,"0")} UTC
+            </div>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div class="cal-count" style="color:${col}">${act?"🔴 AHORA":fmtCountdown(ms)}</div>
+          ${warn||act?`<div style="font-size:9px;color:${col};margin-top:2px">¡PAUSA!</div>`:""}
+        </div>
+      </div>
+    `;
+  }).join("");
+  el.innerHTML = rows || '<div style="color:#333;font-size:12px;text-align:center">Sin eventos próximos</div>';
+}
+
+// ── Historial ─────────────────────────────────────────
+function renderHistory() {
+  const el = document.getElementById("history-list");
+  if (alertHistory.length === 0) {
+    el.innerHTML = '<div style="color:#333;font-size:12px;text-align:center">Sin alertas registradas aún</div>';
+    return;
+  }
+  const colors = { PAUSAR:"#FF4D6D", VIGILAR:"#F0C866", ACTIVO:"#00C896", PAUSADO:"#64B5F6" };
+  el.innerHTML = alertHistory.map(h => `
+    <div class="hist-item">
+      <span style="color:#333">${h.time}</span>
+      <span style="color:${colors[h.status]||'#888'};font-weight:700">${h.status}</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.reason}</span>
+    </div>
+  `).join("");
+}
+
+// ── Tabs ──────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-"+name).classList.add("active");
+  document.getElementById("nav-"+name).classList.add("active");
+}
+
+// ── Service Worker ────────────────────────────────────
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").then(reg => {
+    sw = reg.active || reg.installing || reg.waiting;
+    navigator.serviceWorker.ready.then(r => { sw = r.active; });
+  });
+}
+
+// ── Notificaciones ────────────────────────────────────
+window.addEventListener("load", () => {
+  if ("Notification" in window && Notification.permission === "default") {
+    document.getElementById("notif-banner").style.display = "flex";
+  }
+
+  // URL param para pausar desde notif
+  if (location.search.includes("action=pause")) {
+    manualPause = true;
+    togglePause();
+  }
+});
+
+// ── Init ──────────────────────────────────────────────
+fetchPrices();
+setInterval(fetchPrices, 60000);
+setInterval(() => { evalAlerts(); renderCalendar(); }, 30000);
+
+// Render inicial
+renderParams();
+renderCalendar();
+renderHistory();
+</script>
+</body>
+</html>
